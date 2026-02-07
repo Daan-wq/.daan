@@ -1,0 +1,45 @@
+{
+  "hooks": {
+    "post_tool_call": [
+      {
+        "matcher": "tool_name == 'write' || tool_name == 'edit' || tool_name == 'multi_edit'",
+        "description": "Lint on Edit — Auto-lint after code changes (from .daan/rules/lint-on-edit.md)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if echo \"$TOOL_INPUT\" | grep -qE '\\.(ts|tsx|js|jsx)$'; then npx eslint --fix \"$FILE_PATH\" 2>/dev/null || true; elif echo \"$TOOL_INPUT\" | grep -qE '\\.(css|scss)$'; then npx stylelint --fix \"$FILE_PATH\" 2>/dev/null || true; elif echo \"$TOOL_INPUT\" | grep -qE '\\.py$'; then ruff check --fix \"$FILE_PATH\" 2>/dev/null || true; fi"
+          }
+        ]
+      },
+      {
+        "matcher": "tool_name == 'write' || tool_name == 'edit' || tool_name == 'multi_edit'",
+        "description": "Post-Refactor Test — Auto-test after refactoring (from .daan/rules/post-refactor-test.md)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if echo \"$TOOL_INPUT\" | grep -qE '\\.(ts|tsx|js|jsx)$'; then npx tsc --noEmit 2>/dev/null || true; fi"
+          }
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "allow": [
+      "Read",
+      "Glob",
+      "Grep",
+      "Write",
+      "Edit",
+      "MultiEdit",
+      "Bash(npm test)",
+      "Bash(npm run build)",
+      "Bash(npm run dev)",
+      "Bash(npm run lint)",
+      "Bash(npx eslint *)",
+      "Bash(npx tsc --noEmit)",
+      "Bash(npx vitest run)",
+      "Bash(npx playwright test)",
+      "Bash(npm audit)"
+    ]
+  }
+}
