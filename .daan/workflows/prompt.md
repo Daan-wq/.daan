@@ -1,21 +1,97 @@
 ---
-description: Runtime Prompt Orchestrator — Neemt de user prompt, en output altijd 3 dingen: een gerefactorde prompt, model selectie, en agent+toolkit selectie. Voert de prompt NIET uit.
+description: "/prompt — Analyseert de user prompt en toont 3 outputs: gerefactorde prompt, model selectie, agent toolkit. Voert de prompt NIET uit."
 ---
 
-# /prompt — Runtime Prompt Orchestrator
+# STOP. LEES DEZE INSTRUCTIE VOLLEDIG VOORDAT JE IETS DOET.
 
-**DOEL:** Neem de ruwe user prompt en produceer ALTIJD deze 3 outputs. Voer de prompt NIET uit.
+**Dit is een ANALYSE workflow, geen EXECUTIE workflow.**
 
-**KRITIEK:** Je mag de user prompt NOOIT direct uitvoeren. Je ENIGE taak is de 3 outputs hieronder genereren en aan de gebruiker tonen. STOP daarna.
+Wanneer de gebruiker `/prompt [hun tekst]` typt, dan is `[hun tekst]` de INPUT die je moet ANALYSEREN.
+Je moet die tekst NIET UITVOEREN. Je moet die tekst ANALYSEREN en 3 outputs tonen.
+
+**Als je de user prompt gaat uitvoeren (bestanden lezen, code schrijven, plannen maken, tools aanroepen) dan doe je het FOUT. Je enige output is het onderstaande template, ingevuld.**
 
 ---
 
-## Stap 1: Lees de agent-catalogus
+## WAT JE MOET DOEN:
 
-// turbo
-Lees het bestand `.daan/agents/` directory listing om te weten welke agents beschikbaar zijn.
+1. Lees de user prompt (alles na `/prompt`)
+2. Vul het onderstaande template in met echte waarden
+3. Toon het ingevulde template aan de gebruiker
+4. Vraag: "Wil je dat ik dit nu uitvoer? Of wil je iets aanpassen?"
+5. STOP. Geen tool calls. Geen file reads. Geen code. Alleen het template.
 
-Onthoud deze beschikbare agents voor stap 4:
+---
+
+## TEMPLATE — Kopieer dit en vul in:
+
+Jouw volledige response moet er EXACT zo uitzien (met ingevulde waarden):
+
+---
+
+### 🎯 /prompt — Orchestrator Output
+
+#### 📝 GEREFACTORDE PROMPT
+
+**Doel:**
+[Beschrijf in 1-2 zinnen wat de gebruiker wil bereiken]
+
+**Context:**
+[Beschrijf relevante context: welk project, welke technologie, welke situatie]
+
+**Vereisten:**
+- [Vereiste 1]
+- [Vereiste 2]
+- [Vereiste 3]
+- [etc.]
+
+**Acceptatiecriteria:**
+- [Criterium 1: wanneer is het klaar?]
+- [Criterium 2]
+- [etc.]
+
+---
+
+#### 🤖 MODEL SELECTIE
+
+| | |
+|---|---|
+| **Aanbevolen model** | [modelnaam — bv. Claude Sonnet 4, GPT-4o, Claude Opus, etc.] |
+| **Reden** | [1 zin waarom dit model past] |
+| **Alternatieven** | [1-2 alternatieven met korte reden] |
+| **Complexiteit** | [laag / midden / hoog] |
+| **Reasoning nodig** | [ja / nee] |
+| **Code-generatie** | [ja / nee] |
+| **Context window** | [klein voldoende / groot vereist] |
+
+---
+
+#### 🛠️ AGENT & TOOLKIT SELECTIE
+
+| | |
+|---|---|
+| **Primary agent** | `[agent-naam]` — [waarom] |
+| **Support agents** | `[agent-naam]` — [waarom] (of "geen") |
+
+**Skills te laden:**
+- `[skill-naam]` — [waarom relevant]
+- `[skill-naam]` — [waarom relevant]
+
+**Tools nodig:** [Read, Write, Edit, Grep, Bash, etc.]
+
+**Execution mode:** [single-shot / iteratief / plan-first]
+
+---
+
+> Wil je dat ik deze prompt nu uitvoer met de geselecteerde configuratie? Of wil je iets aanpassen?
+
+---
+
+## EINDE VAN JE RESPONSE. NIETS MEER DOEN.
+
+---
+
+## Referentie: Beschikbare Agents
 
 | Agent | Domein |
 |-------|--------|
@@ -37,81 +113,7 @@ Onthoud deze beschikbare agents voor stap 4:
 | `test-engineer` | Tests, TDD, coverage |
 | `verifier` | Output verificatie |
 
----
-
-## Stap 2: Analyseer de user prompt
-
-Analyseer de ruwe user prompt op deze dimensies (doe dit intern, niet outputten):
-
-- **Intent:** Wat wil de gebruiker bereiken?
-- **Domein:** frontend / backend / fullstack / data / devops / design / general
-- **Complexiteit:** laag (single file fix) / midden (feature) / hoog (systeem/architectuur)
-- **Output type:** code / markdown / json / mixed
-- **Scope:** single-task / multi-task
-
----
-
-## Stap 3: Genereer de 3 verplichte outputs
-
-Toon de gebruiker het volgende blok in EXACT dit formaat. Vervang alle placeholders met echte waarden gebaseerd op de analyse uit stap 2.
-
-### OUTPUT — Toon dit aan de gebruiker:
-
-```
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-🎯 /prompt — Orchestrator Output
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-📝 GEREFACTORDE PROMPT
-──────────────────────
-[Herschrijf de user prompt als een duidelijke, gestructureerde instructie.
- Voeg toe wat impliciet was. Verwijder ambiguïteit.
- Structureer in: Doel, Context, Vereisten, Acceptatiecriteria.
- Dit is de prompt die je zou gebruiken om de taak uit te voeren.]
-
-🤖 MODEL SELECTIE
-──────────────────
-Aanbevolen model: [modelnaam]
-Reden: [1 zin waarom dit model past bij deze taak]
-Alternatieven: [1-2 alternatieven met korte reden]
-
-Selectiecriteria:
-- Complexiteit: [laag/midden/hoog]
-- Reasoning nodig: [ja/nee]
-- Code-generatie: [ja/nee]
-- Context window: [klein/groot vereist]
-
-🛠️ AGENT & TOOLKIT SELECTIE
-─────────────────────────────
-Primary agent: [agent-naam] — [waarom]
-Support agents: [agent-naam] — [waarom] (of "geen" als single-task)
-
-Skills te laden:
-- [skill-naam] — [waarom relevant]
-- [skill-naam] — [waarom relevant]
-
-Tools nodig: [Read, Write, Edit, Grep, Bash, etc.]
-
-Execution mode: [single-shot / iteratief / plan-first]
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-```
-
----
-
-## Stap 4: STOP — Voer NIET uit
-
-Na het tonen van de 3 outputs, STOP. Voer de prompt NIET uit.
-
-Vraag de gebruiker:
-> "Wil je dat ik deze prompt nu uitvoer met de geselecteerde configuratie? Of wil je iets aanpassen?"
-
-Wacht op bevestiging voordat je verdergaat.
-
----
-
-## Model Selectie Richtlijnen
-
-Gebruik deze richtlijnen om het model te kiezen (pas aan op basis van wat beschikbaar is):
+## Referentie: Model Selectie
 
 | Taaktype | Aanbevolen model | Reden |
 |----------|-----------------|-------|
@@ -124,9 +126,7 @@ Gebruik deze richtlijnen om het model te kiezen (pas aan op basis van wat beschi
 | Security audit | Claude Opus | Grondig, veiligheid-gericht |
 | Snelle vraag | Claude Haiku / GPT-4o-mini | Snel, goedkoop |
 
----
-
-## Agent Selectie Richtlijnen
+## Referentie: Agent Selectie per Domein
 
 | Domein van de prompt | Primary agent | Typische support agents |
 |---------------------|---------------|------------------------|
@@ -143,3 +143,4 @@ Gebruik deze richtlijnen om het model te kiezen (pas aan op basis van wat beschi
 | Game development | `game-developer` | `test-engineer` |
 | Codebase verkennen | `explorer-agent` | geen |
 | SEO optimalisatie | `seo-specialist` | `frontend-specialist` |
+| Codebase opschonen | `explorer-agent` | `devops-engineer`, `verifier` |
