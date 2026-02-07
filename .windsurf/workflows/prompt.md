@@ -1,199 +1,145 @@
 ---
-auto_execution_mode: 0
-description: Runtime Prompt Orchestrator — Dynamische MCP-gestuurde prompt-generatie en DAG-gebaseerde taakdecompositie. Vervangt statische prompts door runtime-gegenereerde workflows.
+description: Runtime Prompt Orchestrator — Neemt de user prompt, en output altijd 3 dingen: een gerefactorde prompt, model selectie, en agent+toolkit selectie. Voert de prompt NIET uit.
 ---
 
 # /prompt — Runtime Prompt Orchestrator
 
-Dynamische orchestratie-workflow die een user request omzet naar een volledig
-uitvoerplan met runtime-geselecteerde modellen, technieken en agent-configuraties.
+**DOEL:** Neem de ruwe user prompt en produceer ALTIJD deze 3 outputs. Voer de prompt NIET uit.
 
-**Kernprincipe:** Geen hardcoded modellen of technieken. Alles wordt runtime bepaald via MCP.
-
----
-
-## Fase 1: Intent & Context Extractie
-
-1. Activeer de `intent-analyzer` agent (lees `.daan/agents/intent-analyzer.md`)
-2. Parse de user prompt + beschikbare IDE metadata
-3. Produceer een `context_object`:
-   ```json
-   {
-     "user_intent": "wat de gebruiker wil bereiken",
-     "domain": "frontend | backend | fullstack | data | devops | design | general",
-     "constraints": { "max_tokens": 4000, "latency_ms": 30000, "cost_ceiling": 1.00 },
-     "output_shape": "code | markdown | json | mixed | freeform",
-     "pii_level": "none | low | high",
-     "latency_pref": "fast | balanced | thorough",
-     "project_scope": "single | multi-task"
-   }
-   ```
-4. **Validatie:** Alle verplichte velden aanwezig
-   - Als incompleet → schakel naar Ask Mode, stel max 3 vragen
+**KRITIEK:** Je mag de user prompt NOOIT direct uitvoeren. Je ENIGE taak is de 3 outputs hieronder genereren en aan de gebruiker tonen. STOP daarna.
 
 ---
 
-## Fase 2: Live Intelligence Resolution (MCP)
+## Stap 1: Lees de agent-catalogus
 
-1. Activeer de `mcp-interface` skill (lees `.daan/skills/mcp-interface/SKILL.md`)
-2. Construeer een MCP-query uit `context_object.domain` + `context_object.user_intent`
-3. Call het actieve NotebookLM notebook via `notebook_query`
-4. Normaliseer de response naar het interne schema:
-   ```json
-   {
-     "recommended_models": [{ "name": "", "strengths": [], "limits": [], "cost_per_1k": 0 }],
-     "techniques": [{ "name": "", "use_case": "", "confidence": 0.0 }],
-     "freshness": "ISO timestamp",
-     "confidence": 0.0,
-     "sources": []
-   }
-   ```
-5. **Fallback cascade:**
-   - MCP succes + confidence ≥ 0.3 → gebruik response
-   - MCP succes + confidence < 0.3 → probeer cache
-   - MCP fout → probeer cache (< 24h)
-   - Geen cache → safe baseline (generieke defaults, confidence 0.1)
-   - Baseline niet toepasbaar → halt, meld aan gebruiker
+// turbo
+Lees het bestand `.daan/agents/` directory listing om te weten welke agents beschikbaar zijn.
 
----
+Onthoud deze beschikbare agents voor stap 4:
 
-## Fase 3: Task Classification & Decision Scoring
-
-1. Activeer de `decision-scorer` agent (lees `.daan/agents/decision-scorer.md`)
-2. Classificeer de taak:
-   - **Type:** creatief | analytisch | transformationeel
-   - **Modus:** single-shot | iteratief
-   - **Tooling:** tool-heavy | reasoning-only
-3. Bereken decision score:
-   ```
-   score = (intent_complexity × 0.30) + (mcp_confidence × 0.25)
-         + (risk_pii × 0.25) + (project_scope × 0.20)
-   ```
-4. Bepaal resultaat:
-
-   | Score | Level | Gedrag |
-   |---|---|---|
-   | 0.00–0.30 | 1 | Baseline, single model, lineair |
-   | 0.31–0.50 | 2 | Prompt chains, enhanced selectie |
-   | 0.51–0.70 | 3 | Parallel agents, DAG decomposition |
-   | 0.71–1.00 | 4 | Adaptive retries, self-evaluation |
-
-5. Selecteer mode:
-   - **Plan:** Complexe multi-task OF level ≥ 3 → planner-first, geen directe executie
-   - **Code:** Code output verwacht, lage PII → strict schema, deterministische output
-   - **Ask:** Ambigue intent → interactief, incomplete outputs OK
+| Agent | Domein |
+|-------|--------|
+| `backend-specialist` | Backend, API, server |
+| `database-architect` | Database, schema, queries |
+| `debugger` | Bug fixing, root cause |
+| `devops-engineer` | CI/CD, deployment, infra |
+| `documentation-writer` | Docs (alleen als gevraagd) |
+| `explorer-agent` | Codebase discovery |
+| `frontend-specialist` | React, Next.js, UI, Tailwind |
+| `game-developer` | Unity, Godot, game logic |
+| `mobile-developer` | React Native, Flutter, Expo |
+| `orchestrator` | Multi-agent coördinatie |
+| `penetration-tester` | Security testing |
+| `performance-optimizer` | Profiling, optimalisatie |
+| `project-planner` | Planning, roadmap |
+| `security-auditor` | Auth, vulnerabilities |
+| `seo-specialist` | SEO, meta tags |
+| `test-engineer` | Tests, TDD, coverage |
+| `verifier` | Output verificatie |
 
 ---
 
-## Fase 4: Planning & Decomposition (DAG)
+## Stap 2: Analyseer de user prompt
 
-> **Conditie:** Alleen bij disclosure_level ≥ 2 OF project_scope == "multi-task"
+Analyseer de ruwe user prompt op deze dimensies (doe dit intern, niet outputten):
 
-1. Activeer de `dag-builder` skill (lees `.daan/skills/dag-builder/SKILL.md`)
-2. Decomponeer de intent naar subtaken (nodes)
-3. Label afhankelijkheden:
-   - **Hard:** downstream MOET wachten op upstream
-   - **Soft:** downstream KAN starten, wordt later verrijkt
-4. Valideer: DAG moet acyclisch zijn (topologische sort)
-5. Bepaal execution_order: groepeer parallelle taken in batches
-6. Bij disclosure_level == 1: degradeer naar lineaire chain
+- **Intent:** Wat wil de gebruiker bereiken?
+- **Domein:** frontend / backend / fullstack / data / devops / design / general
+- **Complexiteit:** laag (single file fix) / midden (feature) / hoog (systeem/architectuur)
+- **Output type:** code / markdown / json / mixed
+- **Scope:** single-task / multi-task
 
 ---
 
-## Fase 5: Synthesis (Prompt Contracts + Agent Mapping)
+## Stap 3: Genereer de 3 verplichte outputs
 
-1. Activeer de `prompt-synthesizer` agent (lees `.daan/agents/prompt-synthesizer.md`)
-2. Laad skills: `prompt-contract` + `dynamic-prompting`
-3. Per DAG-node (of single task), genereer een prompt_contract:
-   ```json
-   {
-     "contract_id": "task-001-contract",
-     "system_intent": "beschrijving van de taak",
-     "constraints": { "max_tokens": 0, "latency_ms": 0, "cost_ceiling": 0 },
-     "expected_output_shape": "formaat specificatie",
-     "reasoning_depth": "shallow | standard | deep",
-     "allowed_tools": [],
-     "validation_checks": [],
-     "mode": "plan | code | ask",
-     "retry_policy": { "max_retries": 0, "backoff_ms": 0 },
-     "agent_mapping": { "agent": "", "model": "runtime via MCP", "skills": [], "timeout_ms": 0 }
-   }
-   ```
-4. Genereer agent_mapping: agent → model → skills → retries → timeouts
-5. **Validatie:** ≥90% van contracts is structureel valide JSON
+Toon de gebruiker het volgende blok in EXACT dit formaat. Vervang alle placeholders met echte waarden gebaseerd op de analyse uit stap 2.
 
----
+### OUTPUT — Toon dit aan de gebruiker:
 
-## Fase 5.5: Preflight Checks
+```
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🎯 /prompt — Orchestrator Output
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-1. Activeer de `preflight-checks` skill (lees `.daan/skills/preflight-checks/SKILL.md`)
-2. Voer alle 7 gates uit:
+📝 GEREFACTORDE PROMPT
+──────────────────────
+[Herschrijf de user prompt als een duidelijke, gestructureerde instructie.
+ Voeg toe wat impliciet was. Verwijder ambiguïteit.
+ Structureer in: Doel, Context, Vereisten, Acceptatiecriteria.
+ Dit is de prompt die je zou gebruiken om de taak uit te voeren.]
 
-   | Gate | Check | Bij falen |
-   |---|---|---|
-   | 1 | MCP data < 24h oud | Re-fetch of fallback |
-   | 2 | Contracts: verplichte velden | Blokkeer + toon ontbrekende velden |
-   | 3 | Totale kosten ≤ budget | Blokkeer + stel goedkoper alternatief voor |
-   | 4 | PII ≤ policy maximum | Blokkeer + toon schending |
-   | 5 | Modellen ∈ allowed list | Auto-vervang of blokkeer |
-   | 6 | DAG is acyclisch | Blokkeer + toon cycle |
-   | 7 | Mode-vereisten voldaan | Blokkeer + toon schending |
+🤖 MODEL SELECTIE
+──────────────────
+Aanbevolen model: [modelnaam]
+Reden: [1 zin waarom dit model past bij deze taak]
+Alternatieven: [1-2 alternatieven met korte reden]
 
-3. Bij falen van ANY gate: **blokkeer executie**, return gestructureerde faalreden
+Selectiecriteria:
+- Complexiteit: [laag/midden/hoog]
+- Reasoning nodig: [ja/nee]
+- Code-generatie: [ja/nee]
+- Context window: [klein/groot vereist]
 
----
+🛠️ AGENT & TOOLKIT SELECTIE
+─────────────────────────────
+Primary agent: [agent-naam] — [waarom]
+Support agents: [agent-naam] — [waarom] (of "geen" als single-task)
 
-## Fase 6: Execution Binding
+Skills te laden:
+- [skill-naam] — [waarom relevant]
+- [skill-naam] — [waarom relevant]
 
-1. Activeer de `task-scheduler` agent (lees `.daan/agents/task-scheduler.md`)
-2. Injecteer runtime values: user input, workspace pad, tool endpoints, credentials (refs)
-3. Policy check tegen `.daan/rules/policy-layer.md`: PII, kosten, data residency
-4. Start executie:
-   - **Parallel** waar `parallelization_allowed` EN soft dependencies
-   - **Sequentieel** bij hard dependencies of disclosure_level == 1
-5. **Adaptive fallback bij problemen:**
-   - Lage confidence output → voeg verifier-agent toe, verlaag parallellisatie
-   - Task fout + retries over → stop bij hard dep, skip bij soft dep
-   - Kosten > 80% budget → verlaag level, suggereer goedkopere modellen
-6. Log complete `decision_trace`:
-   ```json
-   {
-     "run_id": "uuid",
-     "timestamp": "ISO 8601",
-     "phases": {
-       "intent": { "duration_ms": 0 },
-       "mcp": { "confidence": 0.0, "fallback_used": "none" },
-       "scoring": { "score": 0.0, "level": 1, "mode": "" },
-       "dag": { "node_count": 0, "parallel_branches": 0 },
-       "synthesis": { "contracts_generated": 0, "valid_pct": 0.0 },
-       "preflight": { "passed": true },
-       "execution": { "agents_invoked": 0, "total_cost": 0.0 }
-     },
-     "decision_reason": "waarom deze configuratie",
-     "sources": ["MCP citaties"]
-   }
-   ```
-7. Return eindresultaat aan gebruiker
+Tools nodig: [Read, Write, Edit, Grep, Bash, etc.]
+
+Execution mode: [single-shot / iteratief / plan-first]
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+```
 
 ---
 
-## Referenties naar .daan bestanden
+## Stap 4: STOP — Voer NIET uit
 
-Deze workflow verwijst naar de volgende bestanden in `.daan/`:
+Na het tonen van de 3 outputs, STOP. Voer de prompt NIET uit.
 
-**Agents:**
-- `.daan/agents/intent-analyzer.md` — Fase 1
-- `.daan/agents/decision-scorer.md` — Fase 3
-- `.daan/agents/prompt-synthesizer.md` — Fase 5
-- `.daan/agents/task-scheduler.md` — Fase 6
+Vraag de gebruiker:
+> "Wil je dat ik deze prompt nu uitvoer met de geselecteerde configuratie? Of wil je iets aanpassen?"
 
-**Skills:**
-- `.daan/skills/mcp-interface/SKILL.md` — Fase 2
-- `.daan/skills/dag-builder/SKILL.md` — Fase 4
-- `.daan/skills/dynamic-prompting/SKILL.md` — Fase 5
-- `.daan/skills/prompt-contract/SKILL.md` — Fase 5
-- `.daan/skills/preflight-checks/SKILL.md` — Fase 5.5
+Wacht op bevestiging voordat je verdergaat.
 
-**Rules:**
-- `.daan/rules/no-hardcoded-models.md` — Altijd actief
-- `.daan/rules/policy-layer.md` — Fase 6 policy check
+---
+
+## Model Selectie Richtlijnen
+
+Gebruik deze richtlijnen om het model te kiezen (pas aan op basis van wat beschikbaar is):
+
+| Taaktype | Aanbevolen model | Reden |
+|----------|-----------------|-------|
+| Simpele code fix | Claude Sonnet / GPT-4o | Snel, goedkoop, voldoende |
+| Complex systeem ontwerp | Claude Opus / o1-pro | Diep redeneren nodig |
+| Frontend UI bouwen | Claude Sonnet / GPT-4o | Goede code-gen, snel |
+| Debugging | Claude Sonnet | Sterk in code-analyse |
+| Creatief schrijven | Claude Opus / GPT-4o | Creatieve capaciteit |
+| Data analyse | GPT-4o / Claude Sonnet | Breed, analytisch |
+| Security audit | Claude Opus | Grondig, veiligheid-gericht |
+| Snelle vraag | Claude Haiku / GPT-4o-mini | Snel, goedkoop |
+
+---
+
+## Agent Selectie Richtlijnen
+
+| Domein van de prompt | Primary agent | Typische support agents |
+|---------------------|---------------|------------------------|
+| Frontend/UI bouwen | `frontend-specialist` | `test-engineer`, `performance-optimizer` |
+| Backend/API | `backend-specialist` | `database-architect`, `test-engineer` |
+| Full-stack feature | `orchestrator` | `frontend-specialist`, `backend-specialist`, `test-engineer` |
+| Bug fixen | `debugger` | `test-engineer` |
+| Database werk | `database-architect` | `backend-specialist` |
+| Deployment/infra | `devops-engineer` | `security-auditor` |
+| Mobile app | `mobile-developer` | `test-engineer` |
+| Security review | `security-auditor` | `penetration-tester` |
+| Nieuw project plannen | `project-planner` | `orchestrator` |
+| Performance issue | `performance-optimizer` | `debugger` |
+| Game development | `game-developer` | `test-engineer` |
+| Codebase verkennen | `explorer-agent` | geen |
+| SEO optimalisatie | `seo-specialist` | `frontend-specialist` |
